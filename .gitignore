@@ -1,1 +1,4 @@
-/.vscode
+/.vscode@intuitive/http
+node_modules
+dist
+build
