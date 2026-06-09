@@ -3,8 +3,8 @@ import { FetchClient, FetchParams } from "./http";
 
 export type RequestInteceptor = (fetchParams: FetchParams, next: (cfg?: FetchParams) => Promise<FetchParams>) => Promise<FetchParams>;
 export type ResponseInterceptor = (response: unknown, next: (response?: unknown) => Promise<unknown>) => Promise<unknown>;
-export const requestInterceptors: Map<FetchClient, RequestInteceptor[]> = new Map();
-export const responseInterceptors: Map<FetchClient, ResponseInterceptor[]> = new Map();
+export const requestInterceptors: WeakMap<FetchClient, RequestInteceptor[]> = new WeakMap();
+export const responseInterceptors: WeakMap<FetchClient, ResponseInterceptor[]> = new WeakMap();
 
 function ensureClient(client: FetchClient) {
     if (!requestInterceptors.has(client)) requestInterceptors.set(client, []);

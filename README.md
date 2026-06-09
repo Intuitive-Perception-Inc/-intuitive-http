@@ -370,7 +370,7 @@ const client = createFetchClient('https://api.example.com');
 const cache = new Map<string, { value: unknown; expiresAt: number }>();
 
 client.addRequestInterceptors(async (params, next) => {
-    const context: FetchContext = params.init?.context ?? new FetchContext();
+    const context: FetchContext = params.init!.context;
     const cachingEnabled = context.get(CACHING_ENABLED);
 
     if (!cachingEnabled) {
@@ -604,19 +604,6 @@ type ResponseInterceptor = (
 | `response` | `unknown` | The current (potentially already-transformed) response value. |
 | `next` | `(response?: unknown) => Promise<unknown>` | Calls the next interceptor. Pass a new value to transform; omit to forward unchanged. |
 
----
-
-### `ServerError`
-
-Shape of error objects returned by servers and thrown on non-2xx responses.
-
-```typescript
-type ServerError = {
-    type: 'ServerError' | 'NotificationError';
-    message: string;
-    stack?: string;
-}
-```
 
 ---
 

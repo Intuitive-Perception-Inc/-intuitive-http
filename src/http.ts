@@ -14,11 +14,6 @@ function runResponseChain(interceptors: ResponseInterceptor[], index: number, re
 }
 
 
-export type ServerError = {
-    type: 'ServerError' | 'NotificationError';
-    message: string;
-    stack?: string;
-};
 
 export type FetchInit = RequestInit & {
     params?: Record<string, string>,
