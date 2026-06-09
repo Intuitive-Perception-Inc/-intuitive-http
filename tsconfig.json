@@ -1,18 +1,23 @@
 {
-  "compilerOptions": {
-    "target": "ES2020",
-    "module": "node16",
-    "lib": ["ES2020", "DOM"],
-    "moduleResolution": "node16",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "outDir": "./dist",
-    "rootDir": "./src"
-  },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+    "compilerOptions": {
+        "target": "ES2022", // Modern JS output
+        "module": "ESNext", // Works well with modern ESM/CJS setups
+        "moduleResolution": "Bundler",
+        "declaration": true, // Generates .d.ts files
+        "declarationMap": true, // Maps types back to source code for easier debugging
+        "outDir": "./dist", // Redirect output structure to the directory
+        "rootDir": "./src", // Specifies the root folder of input files
+        "strict": true, // Enable all strict type-checking options
+        "esModuleInterop": true, // Emits additional JavaScript to ease support for importing CommonJS modules
+        "skipLibCheck": true, // Skip type checking of declaration files
+        "forceConsistentCasingInFileNames": true // Disallow inconsistently-cased references to the same file
+    },
+    "include": [
+        "src/**/*"
+    ],
+    "exclude": [
+        "node_modules",
+        "dist",
+        "**/*.test.ts"
+    ]
 }

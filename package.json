@@ -1,5 +1,5 @@
 {
-  "name": "@intuitive/http",
+  "name": "@intuitive-perception/http",
   "version": "1.0.0",
   "description": "A library that has a fetch client that has request and response intceptors functionality. You can pass a context with context tokens to intceptors like in angular. You can also create an API client that will use your API's base URL with it's own interceptors",
   "homepage": "https://github.com/Intuitive-Perception-Inc/-intuitive-http#readme",
@@ -12,11 +12,18 @@
   },
   "license": "ISC",
   "author": "",
-  "type": "commonjs",
-  "main": "src/index.ts",
-  "scripts": {},
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build"
+  },
   "dependencies": {
     "typescript": "^6.0.3",
     "zod": "^4.4.3"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

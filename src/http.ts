@@ -1,5 +1,5 @@
 import z, { ZodSchema } from 'zod';
-import { RequestInteceptor, requestInterceptors, ResponseInterceptor, responseInterceptors, addApiRequestInterceptors, addApiResponseInterceptors, addInterceptors } from "./interceptor";
+import { RequestInteceptor, requestInterceptors, ResponseInterceptor, responseInterceptors, addRequestInterceptors, addResponseInterceptors, addInterceptors } from "./interceptor";
 
 function runRequestChain(interceptors: RequestInteceptor[], index: number, cfg: FetchParams): Promise<FetchParams> {
     if (index >= interceptors.length) return Promise.resolve(cfg);
@@ -25,6 +25,7 @@ export type FetchInit = RequestInit & {
     query?: Record<string, string>,
     context?: FetchContext,
     schema?: ZodSchema<any>,
+    body?: BodyInit | object,
     responseType?: 'json' | 'text' | 'blob' | 'arrayBuffer' | 'bytes' | 'stream',
 }
 
@@ -147,6 +148,10 @@ export function createFetchClient(baseUrl?: string): FetchClient {
                 }
             }
 
+            if (init?.body && typeof init.body === 'object' && !(init.body instanceof FormData) && !(init.body instanceof URLSearchParams) && !(init.body instanceof Blob) && !(init.body instanceof ArrayBuffer) && !(init.body instanceof ReadableStream) && !(init.body instanceof Uint8Array) && !(init.body instanceof String) && !(init.body instanceof ReadableStream) && (init.headers && (init.headers as Record<string, string>)['Content-Type']) !== 'application/json') {
+                init.body = JSON.stringify(init.body);
+            }
+
             if (!init?.context) {
                 init = {
                     ...init,
@@ -212,10 +217,10 @@ export function createFetchClient(baseUrl?: string): FetchClient {
         },
         {
             addRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[]) {
-                addApiRequestInterceptors(interceptor, request);
+                addRequestInterceptors(interceptor, request);
             },
             addResponseInterceptors(interceptor: ResponseInterceptor | ResponseInterceptor[]) {
-                addApiResponseInterceptors(interceptor, request);
+                addResponseInterceptors(interceptor, request);
             },
             addInterceptors(interceptors: { request?: RequestInteceptor; response?: ResponseInterceptor; } | { request?: RequestInteceptor; response?: ResponseInterceptor; }[]) {
                 addInterceptors(interceptors, request);

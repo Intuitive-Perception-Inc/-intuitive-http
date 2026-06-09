@@ -11,7 +11,7 @@ function ensureClient(client: FetchClient) {
     if (!responseInterceptors.has(client)) responseInterceptors.set(client, []);
 }
 
-export function addApiRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[], client: FetchClient) {
+export function addRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[], client: FetchClient) {
     ensureClient(client);
     if (Array.isArray(interceptor)) {
         requestInterceptors.get(client)!.push(...interceptor);
@@ -20,7 +20,7 @@ export function addApiRequestInterceptors(interceptor: RequestInteceptor | Reque
     }
 }
 
-export function addApiResponseInterceptors(interceptor: ResponseInterceptor | ResponseInterceptor[], client: FetchClient) {
+export function addResponseInterceptors(interceptor: ResponseInterceptor | ResponseInterceptor[], client: FetchClient) {
     ensureClient(client);
 
     if (Array.isArray(interceptor)) {
@@ -35,19 +35,19 @@ export function addInterceptors(interceptors: { request?: RequestInteceptor; res
     if (Array.isArray(interceptors)) {
         for (const interceptor of interceptors) {
             if (interceptor.request) {
-                addApiRequestInterceptors(interceptor.request, client);
+                addRequestInterceptors(interceptor.request, client);
             }
             if (interceptor.response) {
-                addApiResponseInterceptors(interceptor.response, client);
+                addResponseInterceptors(interceptor.response, client);
             }
         }
     }
     else {
         if (interceptors.request) {
-            addApiRequestInterceptors(interceptors.request, client);
+            addRequestInterceptors(interceptors.request, client);
         }
         if (interceptors.response) {
-            addApiResponseInterceptors(interceptors.response, client);
+            addResponseInterceptors(interceptors.response, client);
         }
     }
 }
