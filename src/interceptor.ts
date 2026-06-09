@@ -1,9 +1,9 @@
 import { FetchClient, FetchParams } from "./http";
 
 
-export type RequestInteceptor = (fetchParams: FetchParams, next: (cfg?: FetchParams) => Promise<FetchParams>) => Promise<FetchParams>;
+export type RequestInterceptor = (fetchParams: FetchParams, next: (cfg?: FetchParams) => Promise<FetchParams>) => Promise<FetchParams>;
 export type ResponseInterceptor = (response: unknown, next: (response?: unknown) => Promise<unknown>) => Promise<unknown>;
-export const requestInterceptors: WeakMap<FetchClient, RequestInteceptor[]> = new WeakMap();
+export const requestInterceptors: WeakMap<FetchClient, RequestInterceptor[]> = new WeakMap();
 export const responseInterceptors: WeakMap<FetchClient, ResponseInterceptor[]> = new WeakMap();
 
 function ensureClient(client: FetchClient) {
@@ -11,7 +11,7 @@ function ensureClient(client: FetchClient) {
     if (!responseInterceptors.has(client)) responseInterceptors.set(client, []);
 }
 
-export function addRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[], client: FetchClient) {
+export function addRequestInterceptors(interceptor: RequestInterceptor | RequestInterceptor[], client: FetchClient) {
     ensureClient(client);
     if (Array.isArray(interceptor)) {
         requestInterceptors.get(client)!.push(...interceptor);
@@ -30,7 +30,7 @@ export function addResponseInterceptors(interceptor: ResponseInterceptor | Respo
     }
 }
 
-export function addInterceptors(interceptors: { request?: RequestInteceptor; response?: ResponseInterceptor; } | { request?: RequestInteceptor; response?: ResponseInterceptor; }[], client: FetchClient) {
+export function addInterceptors(interceptors: { request?: RequestInterceptor; response?: ResponseInterceptor; } | { request?: RequestInterceptor; response?: ResponseInterceptor; }[], client: FetchClient) {
 
     if (Array.isArray(interceptors)) {
         for (const interceptor of interceptors) {

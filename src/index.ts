@@ -1,2 +1,2 @@
 export * from './http';
-export * from './interceptor';
+export { RequestInterceptor, ResponseInterceptor } from './interceptor';

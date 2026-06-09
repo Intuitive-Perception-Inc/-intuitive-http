@@ -1,7 +1,7 @@
 import z, { ZodSchema } from 'zod';
-import { RequestInteceptor, requestInterceptors, ResponseInterceptor, responseInterceptors, addRequestInterceptors, addResponseInterceptors, addInterceptors } from "./interceptor";
+import { RequestInterceptor, requestInterceptors, ResponseInterceptor, responseInterceptors, addRequestInterceptors, addResponseInterceptors, addInterceptors } from "./interceptor";
 
-function runRequestChain(interceptors: RequestInteceptor[], index: number, cfg: FetchParams): Promise<FetchParams> {
+function runRequestChain(interceptors: RequestInterceptor[], index: number, cfg: FetchParams): Promise<FetchParams> {
     if (index >= interceptors.length) return Promise.resolve(cfg);
     const next = (newCfg?: FetchParams) => runRequestChain(interceptors, index + 1, newCfg ?? cfg);
     return interceptors[index](cfg, next);
@@ -122,9 +122,9 @@ export type FetchClient = {
         init: FetchInit & { responseType: 'stream' }
     ): Promise<ReadableStream<Uint8Array> | null>;
     <T>(url: string, init?: FetchInit): Promise<unknown>;
-    addRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[]): void;
+    addRequestInterceptors(interceptor: RequestInterceptor | RequestInterceptor[]): void;
     addResponseInterceptors(interceptor: ResponseInterceptor | ResponseInterceptor[]): void;
-    addInterceptors(interceptors: { request?: RequestInteceptor; response?: ResponseInterceptor; } | { request?: RequestInteceptor; response?: ResponseInterceptor; }[]): void;
+    addInterceptors(interceptors: { request?: RequestInterceptor; response?: ResponseInterceptor; } | { request?: RequestInterceptor; response?: ResponseInterceptor; }[]): void;
 }
 
 export function createFetchClient(baseUrl?: string): FetchClient {
@@ -211,13 +211,13 @@ export function createFetchClient(baseUrl?: string): FetchClient {
             return rpromise.then((response) => runResponseChain(responseInterceptors.get(request) ?? [], 0, response));
         },
         {
-            addRequestInterceptors(interceptor: RequestInteceptor | RequestInteceptor[]) {
+            addRequestInterceptors(interceptor: RequestInterceptor | RequestInterceptor[]) {
                 addRequestInterceptors(interceptor, request);
             },
             addResponseInterceptors(interceptor: ResponseInterceptor | ResponseInterceptor[]) {
                 addResponseInterceptors(interceptor, request);
             },
-            addInterceptors(interceptors: { request?: RequestInteceptor; response?: ResponseInterceptor; } | { request?: RequestInteceptor; response?: ResponseInterceptor; }[]) {
+            addInterceptors(interceptors: { request?: RequestInterceptor; response?: ResponseInterceptor; } | { request?: RequestInterceptor; response?: ResponseInterceptor; }[]) {
                 addInterceptors(interceptors, request);
             }
         }
