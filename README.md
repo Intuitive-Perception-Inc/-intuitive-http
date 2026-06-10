@@ -1,4 +1,4 @@
-# @intuitive/http
+# @intuitive-perception/http
 
 A lightweight, TypeScript-first HTTP client built on the native `fetch` API. It adds a structured interceptor pipeline, typed context tokens for passing metadata through the request lifecycle, automatic JSON serialization, Zod schema validation, and a factory for creating isolated per-API client instances.
 
@@ -10,6 +10,10 @@ A lightweight, TypeScript-first HTTP client built on the native `fetch` API. It 
 - [Quick Start](#quick-start)
 - [Common Examples](#common-examples)
 - [Interceptors](#interceptors)
+  - [addRequestInterceptors](#clientaddrequestinterceptorsinterceptor)
+  - [addResponseInterceptors](#clientaddresponseinterceptorsinterceptor)
+  - [addInterceptors](#clientaddinterceptorsinterceptors)
+  - [Intercepting errors](#intercepting-errors)
 - [Context Tokens](#context-tokens)
 - [API Reference](#api-reference)
 
@@ -200,22 +204,22 @@ Interceptors run in **registration order** and each one must call `next()` to co
 
 ### `client.addRequestInterceptors(interceptor)`
 
-Registers one or more request interceptors. A request interceptor receives the pending `FetchParams` (`{ url, init }`) and a `next` function. Call `next()` to proceed, optionally passing a modified `FetchParams` object.
+Registers one or more request interceptors. A request interceptor receives a `FetchParamsWithContext` object — the resolved `{ url, init }` with `context`, `responseType`, and `headers` already guaranteed to be populated — and a `next` function. Call `next()` to proceed, optionally passing a modified `FetchParamsWithContext` object.
 
 ```typescript
-import { createFetchClient, FetchParams } from '@intuitive-perception/http';
+import { createFetchClient, FetchParamsWithContext } from '@intuitive-perception/http';
 
 const client = createFetchClient('https://api.example.com');
 
 // Single interceptor — attach an auth token to every request
-client.addRequestInterceptors(async (params: FetchParams, next) => {
+client.addRequestInterceptors(async (cfg: FetchParamsWithContext, next) => {
     const token = localStorage.getItem('auth_token');
     return next({
-        ...params,
+        ...cfg,
         init: {
-            ...params.init,
+            ...cfg.init,
             headers: {
-                ...(params.init?.headers as Record<string, string>),
+                ...(cfg.init.headers as Record<string, string>),
                 Authorization: `Bearer ${token}`,
             },
         },
@@ -224,13 +228,12 @@ client.addRequestInterceptors(async (params: FetchParams, next) => {
 
 // Multiple interceptors registered at once
 client.addRequestInterceptors([
-    async (params, next) => {
-        console.log(`[request] ${params.init?.method ?? 'GET'} ${params.url}`);
+    async (cfg, next) => {
+        console.log(`[request] ${cfg.init.method ?? 'GET'} ${cfg.url}`);
         return next();
     },
-    async (params, next) => {
-        const result = await next();
-        return result;
+    async (cfg, next) => {
+        return await next();
     },
 ]);
 ```
@@ -239,7 +242,7 @@ client.addRequestInterceptors([
 
 ### `client.addResponseInterceptors(interceptor)`
 
-Registers one or more response interceptors. A response interceptor receives the raw parsed response value and a `next` function. Call `next()` to continue, optionally passing a transformed response value.
+Registers one or more response interceptors. A response interceptor receives three arguments: the originating request's `FetchParamsWithContext` (giving access to the URL, init, and context tokens), the parsed response value, and a `next` function. Call `next(cfg, response)` to continue, optionally passing a transformed response value.
 
 ```typescript
 import { createFetchClient } from '@intuitive-perception/http';
@@ -247,17 +250,17 @@ import { createFetchClient } from '@intuitive-perception/http';
 const client = createFetchClient('https://api.example.com');
 
 // Unwrap a common API envelope: { data: T, meta: {...} } → T
-client.addResponseInterceptors(async (response, next) => {
+client.addResponseInterceptors(async (cfg, response, next) => {
     if (response && typeof response === 'object' && 'data' in (response as object)) {
-        return next((response as { data: unknown }).data);
+        return next(cfg, (response as { data: unknown }).data);
     }
-    return next();
+    return next(cfg, response);
 });
 
 // Logging interceptor
-client.addResponseInterceptors(async (response, next) => {
-    console.log('[response]', response);
-    return next();
+client.addResponseInterceptors(async (cfg, response, next) => {
+    console.log(`[response] ${cfg.url}`, response);
+    return next(cfg, response);
 });
 ```
 
@@ -274,27 +277,27 @@ const client = createFetchClient('https://api.example.com');
 
 // Single pair
 client.addInterceptors({
-    request: async (params, next) => {
-        console.log('[req]', params.url);
+    request: async (cfg, next) => {
+        console.log('[req]', cfg.url);
         return next();
     },
-    response: async (response, next) => {
+    response: async (cfg, response, next) => {
         console.log('[res]', response);
-        return next();
+        return next(cfg, response);
     },
 });
 
 // Array of pairs — useful for registering a modular plugin's interceptors
 client.addInterceptors([
     {
-        request: async (params, next) => {
+        request: async (cfg, next) => {
             // add correlation ID header
             return next({
-                ...params,
+                ...cfg,
                 init: {
-                    ...params.init,
+                    ...cfg.init,
                     headers: {
-                        ...(params.init?.headers as Record<string, string>),
+                        ...(cfg.init.headers as Record<string, string>),
                         'X-Correlation-Id': crypto.randomUUID(),
                     },
                 },
@@ -302,12 +305,65 @@ client.addInterceptors([
         },
     },
     {
-        response: async (response, next) => {
+        response: async (cfg, response, next) => {
             // normalise errors
-            return next(response);
+            return next(cfg, response);
         },
     },
 ]);
+```
+
+---
+
+### Intercepting errors
+
+Any error thrown within the chain — whether from a failed HTTP response, a network failure, or from another interceptor — propagates as a rejected promise through the remaining interceptors. Wrapping `await next()` in a `try/catch` lets you observe, transform, suppress, or re-throw those errors.
+
+**Catching errors in a request interceptor**
+
+```typescript
+import { createFetchClient } from '@intuitive-perception/http';
+
+const client = createFetchClient('https://api.example.com');
+
+client.addRequestInterceptors(async (cfg, next) => {
+    try {
+        return await next();
+    } catch (err) {
+        console.error(`[request error] ${cfg.url}`, err);
+        throw err; // re-throw to keep the promise rejected
+    }
+});
+```
+
+**Catching and normalising errors in a response interceptor**
+
+```typescript
+client.addResponseInterceptors(async (cfg, response, next) => {
+    try {
+        return await next(cfg, response);
+    } catch (err) {
+        // Wrap the error with the originating URL for easier debugging
+        if (err instanceof Error) {
+            throw Object.assign(new Error(`[${cfg.url}] ${err.message}`), { cause: err });
+        }
+        throw err;
+    }
+});
+```
+
+**Suppressing an error and returning a fallback**
+
+To prevent the error from reaching the call site entirely, return a fallback value from the `catch` block instead of re-throwing.
+
+```typescript
+client.addResponseInterceptors(async (cfg, response, next) => {
+    try {
+        return await next(cfg, response);
+    } catch (err) {
+        return { error: true, message: (err as Error).message };
+    }
+});
 ```
 
 ---
@@ -369,27 +425,24 @@ const client = createFetchClient('https://api.example.com');
 
 const cache = new Map<string, { value: unknown; expiresAt: number }>();
 
-client.addRequestInterceptors(async (params, next) => {
-    const context: FetchContext = params.init!.context;
-    const cachingEnabled = context.get(CACHING_ENABLED);
+client.addRequestInterceptors(async (cfg, next) => {
+    const cachingEnabled = cfg.init.context.get(CACHING_ENABLED);
 
     if (!cachingEnabled) {
         return next();
     }
 
-    const ttl = context.get(CACHE_TTL_SECONDS);
-    const cacheKey = params.url;
+    const ttl = cfg.init.context.get(CACHE_TTL_SECONDS);
+    const cacheKey = cfg.url;
     const cached = cache.get(cacheKey);
 
     if (cached && Date.now() < cached.expiresAt) {
-        // Short-circuit the request by returning a synthetic response
-        // (skip calling next and handle in the response interceptor instead)
         return next({
-            ...params,
+            ...cfg,
             init: {
-                ...params.init,
+                ...cfg.init,
                 headers: {
-                    ...(params.init?.headers as Record<string, string>),
+                    ...(cfg.init.headers as Record<string, string>),
                     'X-Cache': 'HIT',
                 },
             },
@@ -399,9 +452,9 @@ client.addRequestInterceptors(async (params, next) => {
     return next();
 });
 
-client.addResponseInterceptors(async (response, next) => {
+client.addResponseInterceptors(async (cfg, response, next) => {
     // Store successful responses in the cache
-    return next(response);
+    return next(cfg, response);
 });
 
 // Call site — opt in to caching for this specific request
@@ -517,7 +570,7 @@ Extends the native `RequestInit` with additional properties.
 
 ### `FetchParams`
 
-The object passed through the **request interceptor** chain.
+The base request shape used internally before the chain begins.
 
 ```typescript
 type FetchParams = { url: string; init?: FetchInit }
@@ -526,7 +579,30 @@ type FetchParams = { url: string; init?: FetchInit }
 | Property | Type | Description |
 |---|---|---|
 | `url` | `string` | The request URL (after path param substitution and query string expansion). |
-| `init` | `FetchInit` | The full request configuration, including the active `FetchContext`. |
+| `init` | `FetchInit \| undefined` | The full request configuration. |
+
+---
+
+### `FetchParamsWithContext`
+
+The narrowed, guaranteed-populated shape that is passed to every interceptor. By the time an interceptor receives this object, `context`, `responseType`, and `headers` are always present — no optional chaining needed.
+
+```typescript
+type FetchParamsWithContext = FetchParams & {
+    init: {
+        context: FetchContext;
+        responseType: 'json' | 'text' | 'blob' | 'arrayBuffer' | 'bytes' | 'stream';
+        headers: HeadersInit;
+    }
+}
+```
+
+| Property | Type | Description |
+|---|---|---|
+| `url` | `string` | The request URL. |
+| `init.context` | `FetchContext` | The active context token map for this request. |
+| `init.responseType` | `string` | The resolved response type (defaults to `'json'`). |
+| `init.headers` | `HeadersInit` | The resolved headers (includes auto-set `Content-Type`). |
 
 ---
 
@@ -578,15 +654,15 @@ new FetchContextToken<T>(defaultValue: T)
 
 ```typescript
 type RequestInterceptor = (
-    fetchParams: FetchParams,
-    next: (cfg?: FetchParams) => Promise<FetchParams>
-) => Promise<FetchParams>
+    cfg: FetchParamsWithContext,
+    next: (cfg?: FetchParamsWithContext) => Promise<FetchParamsWithContext>
+) => Promise<FetchParamsWithContext>
 ```
 
 | Parameter | Type | Description |
 |---|---|---|
-| `fetchParams` | `FetchParams` | The current request parameters. |
-| `next` | `(cfg?: FetchParams) => Promise<FetchParams>` | Calls the next interceptor. Pass a `FetchParams` to override; omit to forward unchanged. |
+| `cfg` | `FetchParamsWithContext` | The current request parameters with guaranteed `context`, `responseType`, and `headers`. |
+| `next` | `(cfg?: FetchParamsWithContext) => Promise<FetchParamsWithContext>` | Advances the chain. Pass a modified `FetchParamsWithContext` to override; omit to forward unchanged. |
 
 ---
 
@@ -594,15 +670,17 @@ type RequestInterceptor = (
 
 ```typescript
 type ResponseInterceptor = (
+    cfg: FetchParamsWithContext,
     response: unknown,
-    next: (response?: unknown) => Promise<unknown>
+    next: (cfg: FetchParamsWithContext, response: unknown) => Promise<unknown>
 ) => Promise<unknown>
 ```
 
 | Parameter | Type | Description |
 |---|---|---|
+| `cfg` | `FetchParamsWithContext` | The originating request's params and context — available for conditional logic (e.g. reading context tokens). |
 | `response` | `unknown` | The current (potentially already-transformed) response value. |
-| `next` | `(response?: unknown) => Promise<unknown>` | Calls the next interceptor. Pass a new value to transform; omit to forward unchanged. |
+| `next` | `(cfg: FetchParamsWithContext, response: unknown) => Promise<unknown>` | Advances the chain. Pass a transformed `response` to change the value forwarded to the next interceptor. |
 
 
 ---

@@ -1,16 +1,16 @@
 import z, { ZodSchema } from 'zod';
 import { RequestInterceptor, requestInterceptors, ResponseInterceptor, responseInterceptors, addRequestInterceptors, addResponseInterceptors, addInterceptors } from "./interceptor";
 
-function runRequestChain(interceptors: RequestInterceptor[], index: number, cfg: FetchParams): Promise<FetchParams> {
+function runRequestChain(interceptors: RequestInterceptor[], index: number, cfg: FetchParamsWithContext): Promise<FetchParamsWithContext> {
     if (index >= interceptors.length) return Promise.resolve(cfg);
-    const next = (newCfg?: FetchParams) => runRequestChain(interceptors, index + 1, newCfg ?? cfg);
+    const next = (newCfg?: FetchParamsWithContext) => runRequestChain(interceptors, index + 1, newCfg ?? cfg);
     return interceptors[index](cfg, next);
 }
 
-function runResponseChain(interceptors: ResponseInterceptor[], index: number, response: unknown): Promise<unknown> {
+function runResponseChain(interceptors: ResponseInterceptor[], index: number, cfg: FetchParamsWithContext, response: unknown): Promise<unknown> {
     if (index >= interceptors.length) return Promise.resolve(response);
-    const next = (newResponse?: unknown) => runResponseChain(interceptors, index + 1, newResponse ?? response);
-    return interceptors[index](response, next);
+    const next = (newResponse?: unknown) => runResponseChain(interceptors, index + 1, cfg, newResponse ?? response);
+    return interceptors[index](cfg, response, next);
 }
 
 
@@ -71,6 +71,7 @@ export class FetchContext {
 }
 
 export type FetchParams = { url: string; init?: FetchInit }
+export type FetchParamsWithContext = FetchParams & { init: { context: FetchContext, responseType: 'json' | 'text' | 'blob' | 'arrayBuffer' | 'bytes' | 'stream', headers: HeadersInit }  };
 
 async function fetch(url: string, init?: FetchInit): Promise<Response> {
     let response = await fetch(url, init);
@@ -176,10 +177,11 @@ export function createFetchClient(baseUrl?: string): FetchClient {
                 url = u.toString().replace('http://dummy-base/', '');
             }
 
-            let promise: Promise<FetchParams> = Promise.resolve({ url, init })
-                .then((cfg) => runRequestChain(requestInterceptors.get(request) ?? [], 0, cfg));
+            let promise: Promise<FetchParamsWithContext> = Promise.resolve({ url, init })
+                .then((cfg) => runRequestChain(requestInterceptors.get(request) ?? [], 0, cfg as FetchParamsWithContext));
 
-            let rpromise = promise.then(({ url, init }) => {
+            let rpromise = promise.then(({ url, init: modifiedInit }) => {
+                init = modifiedInit;
                 url = url.replace(/^\//g, '/');
                 return fetch(`${baseUrl ?? ''}/${url}`, init).then(response => {
                     if (init?.responseType === 'text') {
@@ -193,13 +195,14 @@ export function createFetchClient(baseUrl?: string): FetchClient {
                     } else if (init?.responseType === 'stream') {
                         return response.body;
                     } else {
-                        if (!init?.schema)
+                        const schema = init?.schema;
+                        if (!schema)
                             return response.json() as Promise<T>;
 
-                        return response.json().then(data => {
+                        return response.json().then((data: unknown) => {
                             try {
-                                const parsed = init.schema!.parse(data);
-                                return parsed as z.infer<typeof init.schema>;
+                                const parsed = schema.parse(data);
+                                return parsed as z.infer<typeof schema>;
                             } catch (error) {
                                 return Promise.reject(error);
                             }
@@ -208,7 +211,7 @@ export function createFetchClient(baseUrl?: string): FetchClient {
                 }, err => Promise.reject(err));
             }, err => Promise.reject(err));
 
-            return rpromise.then((response) => runResponseChain(responseInterceptors.get(request) ?? [], 0, response));
+            return rpromise.then((response) => runResponseChain(responseInterceptors.get(request) ?? [], 0, {url, init} as FetchParamsWithContext, response));
         },
         {
             addRequestInterceptors(interceptor: RequestInterceptor | RequestInterceptor[]) {

@@ -1,8 +1,8 @@
-import { FetchClient, FetchParams } from "./http";
+import { FetchClient, FetchContext, FetchParams, FetchParamsWithContext } from "./http";
 
 
-export type RequestInterceptor = (fetchParams: FetchParams, next: (cfg?: FetchParams) => Promise<FetchParams>) => Promise<FetchParams>;
-export type ResponseInterceptor = (response: unknown, next: (response?: unknown) => Promise<unknown>) => Promise<unknown>;
+export type RequestInterceptor = (cfg: FetchParamsWithContext, next: (cfg?: FetchParamsWithContext) => Promise<FetchParamsWithContext>) => Promise<FetchParamsWithContext>;
+export type ResponseInterceptor = (cfg: FetchParamsWithContext, response: unknown, next: (cfg: FetchParamsWithContext, response: unknown) => Promise<unknown>) => Promise<unknown>;
 export const requestInterceptors: WeakMap<FetchClient, RequestInterceptor[]> = new WeakMap();
 export const responseInterceptors: WeakMap<FetchClient, ResponseInterceptor[]> = new WeakMap();
 
