@@ -1,21 +1,26 @@
 {
-  "name": "@intuitive-perception/http",
-  "version": "1.0.3",
-  "description": "A library that has a fetch client that has request and response intceptors functionality. You can pass a context with context tokens to intceptors like in angular. You can also create an API client that will use your API's base URL with it's own interceptors",
-  "homepage": "https://github.com/Intuitive-Perception-Inc/-intuitive-http#readme",
+  "name": "@intuitive-perception/utils",
+  "version": "1.0.0",
+  "description": "A general utility library for various common tasks and functions. It has fetch wrappers with interceptors and context tokens allowing you to pass parameters to the interceptors and it also has array utilities",
+  "homepage": "https://github.com/Intuitive-Perception-Inc/IntuitiveLib#readme",
   "keywords": [
     "fetch",
     "interceptors",
+    "interceptor",
     "context",
     "token",
-    "angular"
+    "angular",
+    "arrays",
+    "sort",
+    "array",
+    "sorting"
   ],
   "bugs": {
-    "url": "https://github.com/Intuitive-Perception-Inc/-intuitive-http/issues"
+    "url": "https://github.com/Intuitive-Perception-Inc/IntuitiveLib/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Intuitive-Perception-Inc/-intuitive-http.git"
+    "url": "git+https://github.com/Intuitive-Perception-Inc/IntuitiveLib.git"
   },
   "license": "ISC",
   "author": "",

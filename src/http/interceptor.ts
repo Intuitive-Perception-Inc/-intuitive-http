@@ -1,9 +1,11 @@
-import { FetchClient, FetchContext, FetchParams, FetchParamsWithContext } from "./http";
+import { FetchClient, FetchParamsWithContext } from "./client";
 
 
 export type RequestInterceptor = (cfg: FetchParamsWithContext, next: (cfg?: FetchParamsWithContext) => Promise<FetchParamsWithContext>) => Promise<FetchParamsWithContext>;
 export type ResponseInterceptor = (cfg: FetchParamsWithContext, response: unknown, next: (cfg: FetchParamsWithContext, response: unknown) => Promise<unknown>) => Promise<unknown>;
-export const requestInterceptors: WeakMap<FetchClient, RequestInterceptor[]> = new WeakMap();
+
+// weak map deletes when an assigned client is garbage collected
+export const requestInterceptors: WeakMap<FetchClient, RequestInterceptor[]> = new WeakMap(); 
 export const responseInterceptors: WeakMap<FetchClient, ResponseInterceptor[]> = new WeakMap();
 
 function ensureClient(client: FetchClient) {
